@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clínica Vida Sana - Portal Administrativo</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    @media (max-width: 850px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.1rem;
+    }
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.1;
+    }
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+    }
+    .filtros-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.1fr 1.1fr auto;
+      gap: 0.85rem;
+      align-items: flex-end;
+    }
+    @media (max-width: 900px) {
+      .filtros-bar { grid-template-columns: 1fr 1fr; }
+    }
+    .filtros-bar .form-group {
+      margin-bottom: 0;
+    }
+    .barra-ocupacion {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 0.35rem;
+    }
+    .barra-ocupacion-fill {
+      height: 100%;
+      background: var(--primary, #0284c7);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .presets-fechas {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+      align-items: center;
+    }
+    .btn-preset {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.28rem 0.65rem;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .btn-preset:hover {
+      background: #e2e8f0;
+    }
+    .input-error {
+      border-color: var(--danger) !important;
+      background-color: #fef2f2;
+    }
+    .alerta-inline {
+      padding: 0.65rem 0.85rem;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      margin-top: 0.9rem;
+      display: none;
+    }
+    .alerta-inline.error {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--danger);
+    }
+
+    /* Toast flotante */
+    .toast-flotante {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: #1e293b;
+      color: #ffffff;
+      padding: 0.75rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 1100;
+    }
+    .toast-flotante.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">Clínica Vida Sana</div>
+    <div class="user-info">
+      <span>Laura Torres (14.999.888-7)</span>
+      <span class="badge-role">Personal Administrativo</span>
+      <a href="index.html" class="btn btn-outline">Cerrar Sesión</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- PARÁMETROS Y FILTROS DE GENERACIÓN -->
+    <section class="card" style="margin-bottom: 1.5rem;">
+      <h2>Generación de Reportes y Estadísticas Operativas</h2>
+      <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 0.85rem;">
+        Seleccione un rango de fechas y filtros, luego presione <strong>"Generar Estadísticas"</strong> para consolidar los datos y publicarlos para Dirección.
+      </p>
+
+      <div class="presets-fechas">
+        <span style="font-size: 0.78rem; color: var(--muted);">Períodos rápidos:</span>
+        <button type="button" class="btn-preset" data-inicio="2026-11-01" data-fin="2026-11-30">Noviembre 2026</button>
+        <button type="button" class="btn-preset" data-inicio="2026-12-01" data-fin="2026-12-31">Diciembre 2026</button>
+        <button type="button" class="btn-preset" data-inicio="2026-12-14" data-fin="2026-12-20">Semana Actual (14 - 20 Dic)</button>
+      </div>
+
+      <form id="form-reportes" class="filtros-bar" novalidate>
+        <div class="form-group">
+          <label for="fecha-inicio">Fecha Inicio</label>
+          <input type="date" id="fecha-inicio" value="2026-11-01" required>
+        </div>
+
+        <div class="form-group">
+          <label for="fecha-fin">Fecha Término</label>
+          <input type="date" id="fecha-fin" value="2026-11-30" required>
+        </div>
+
+        <div class="form-group">
+          <label for="filtro-sucursal">Sucursal</label>
+          <select id="filtro-sucursal">
+            <option value="Todas">Todas las sucursales</option>
+            <option value="Centro">Sucursal Centro</option>
+            <option value="Av. Alemania">Sucursal Avenida Alemania</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="filtro-especialidad">Especialidad</label>
+          <select id="filtro-especialidad">
+            <option value="Todas">Todas las especialidades</option>
+            <option value="Cardiología">Cardiología</option>
+            <option value="Medicina General">Medicina General</option>
+            <option value="Pediatría">Pediatría</option>
+            <option value="Dermatología">Dermatología</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Generar Estadísticas</button>
+      </form>
+
+      <div id="error-fechas" class="alerta-inline error"></div>
+    </section>
+
+    <!-- INDICADORES RESUMEN (KPIs) -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Citas Registradas</div>
+        <div class="kpi-value" id="kpi-total">—</div>
+        <div class="kpi-sub" id="kpi-periodo-label">Sin reporte generado</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Atenciones Realizadas (Asistió)</div>
+        <div class="kpi-value" id="kpi-asistidas" style="color: #166534;">—</div>
+        <div class="kpi-sub" id="kpi-tasa-asistencia">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Inasistencias (No asistió)</div>
+        <div class="kpi-value" id="kpi-inasistencias" style="color: var(--danger);">—</div>
+        <div class="kpi-sub" id="kpi-tasa-inasistencia">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Canceladas / Liberadas</div>
+        <div class="kpi-value" id="kpi-canceladas" style="color: #92400e;">—</div>
+        <div class="kpi-sub">Bloques recuperados</div>
+      </div>
+    </section>
+
+    <!-- DETALLE OPERATIVO + HISTORIAL DE REPORTES GENERADOS -->
+    <div class="grid-2" style="grid-template-columns: 1.45fr 1fr;">
+      <section class="card">
+        <h2 id="titulo-detalle">Desglose por Especialidad, Médico y Sucursal</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Especialidad / Médico</th>
+              <th>Sucursal</th>
+              <th>Asistidas</th>
+              <th>No asistió</th>
+              <th>Canceladas</th>
+              <th>Asistencia</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-detalle-reporte">
+            <tr>
+              <td colspan="6" style="text-align: center; color: var(--muted); padding: 1.5rem;">
+                Configure los parámetros arriba y presione <strong>"Generar Estadísticas"</strong> para visualizar los indicadores.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>Reportes Publicados (Directivos)</h2>
+        <p style="font-size: 0.82rem; color: var(--muted); margin-bottom: 0.9rem;">
+          Historial disponible para consulta en el Portal Directivo.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Período / Filtro</th>
+              <th>Total</th>
+              <th>Ausentismo</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-historial-reportes"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast-flotante"></div>
+
+  <script>
+    const registrosClinicos = [
+      // Noviembre 2026
+      { fecha: "2026-11-05", sucursal: "Centro", especialidad: "Cardiología", medico: "Dr. Carlos Pérez", asistidas: 42, noAsistio: 5, canceladas: 4 },
+      { fecha: "2026-11-12", sucursal: "Centro", especialidad: "Medicina General", medico: "Dra. Sofía Herrera", asistidas: 58, noAsistio: 7, canceladas: 6 },
+      { fecha: "2026-11-18", sucursal: "Av. Alemania", especialidad: "Pediatría", medico: "Dra. Elena Rojas", asistidas: 46, noAsistio: 4, canceladas: 3 },
+      { fecha: "2026-11-25", sucursal: "Av. Alemania", especialidad: "Dermatología", medico: "Dra. Paula Fuentes", asistidas: 34, noAsistio: 3, canceladas: 5 },
+
+      // Diciembre 2026 - Semana 1 y 2
+      { fecha: "2026-12-03", sucursal: "Centro", especialidad: "Cardiología", medico: "Dr. Carlos Pérez", asistidas: 28, noAsistio: 3, canceladas: 2 },
+      { fecha: "2026-12-08", sucursal: "Centro", especialidad: "Medicina General", medico: "Dra. Sofía Herrera", asistidas: 39, noAsistio: 4, canceladas: 3 },
+      { fecha: "2026-12-10", sucursal: "Av. Alemania", especialidad: "Pediatría", medico: "Dra. Elena Rojas", asistidas: 31, noAsistio: 2, canceladas: 4 },
+      { fecha: "2026-12-11", sucursal: "Av. Alemania", especialidad: "Dermatología", medico: "Dra. Paula Fuentes", asistidas: 24, noAsistio: 2, canceladas: 1 },
+
+      // Diciembre 2026 - Semana actual (14 al 20 Dic)
+      { fecha: "2026-12-15", sucursal: "Centro", especialidad: "Cardiología", medico: "Dr. Carlos Pérez", asistidas: 18, noAsistio: 2, canceladas: 1 },
+      { fecha: "2026-12-17", sucursal: "Centro", especialidad: "Medicina General", medico: "Dra. Sofía Herrera", asistidas: 22, noAsistio: 3, canceladas: 2 },
+      { fecha: "2026-12-18", sucursal: "Av. Alemania", especialidad: "Pediatría", medico: "Dra. Elena Rojas", asistidas: 16, noAsistio: 1, canceladas: 2 },
+      { fecha: "2026-12-19", sucursal: "Av. Alemania", especialidad: "Dermatología", medico: "Dra. Paula Fuentes", asistidas: 14, noAsistio: 1, canceladas: 1 }
+    ];
+
+    const historialPublicados = [
+      { periodo: "01/11/2026 - 30/11/2026", filtro: "Todas • Todas", total: 217, ausentismo: "8.8%" }
+    ];
+
+    const inputInicio = document.getElementById("fecha-inicio");
+    const inputFin = document.getElementById("fecha-fin");
+    const selSucursal = document.getElementById("filtro-sucursal");
+    const selEspecialidad = document.getElementById("filtro-especialidad");
+    const errorFechas = document.getElementById("error-fechas");
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+
+    function mostrarToast(texto) {
+      toastEl.textContent = texto;
+      toastEl.classList.add("visible");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("visible"), 3200);
+    }
+
+    function formatearFecha(iso) {
+      if (!iso) return "";
+      const [a, m, d] = iso.split("-");
+      return `${d}/${m}/${a}`;
+    }
+
+    function limpiarErrorFechas() {
+      errorFechas.style.display = "none";
+      inputInicio.classList.remove("input-error");
+      inputFin.classList.remove("input-error");
+    }
+
+    function renderizarHistorial() {
+      const tbody = document.getElementById("tabla-historial-reportes");
+      tbody.innerHTML = historialPublicados.map(rep => `
+        <tr>
+          <td><strong>${rep.periodo}</strong><br><small style="color: var(--muted);">${rep.filtro}</small></td>
+          <td>${rep.total} citas</td>
+          <td><span class="status status-agendada">${rep.ausentismo}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    function generarReporte() {
+      const inicio = inputInicio.value;
+      const fin = inputFin.value;
+      const sucursal = selSucursal.value;
+      const especialidad = selEspecialidad.value;
+
+      limpiarErrorFechas();
+
+      if (!inicio || !fin || inicio > fin) {
+        inputInicio.classList.add("input-error");
+        inputFin.classList.add("input-error");
+        errorFechas.textContent = "La fecha de inicio debe ser anterior o igual a la fecha de término.";
+        errorFechas.style.display = "block";
+        return;
+      }
+
+      const filtrados = registrosClinicos.filter(r => {
+        const cumpleFecha = r.fecha >= inicio && r.fecha <= fin;
+        const cumpleSucursal = sucursal === "Todas" || r.sucursal === sucursal;
+        const cumpleEspecialidad = especialidad === "Todas" || r.especialidad === especialidad;
+        return cumpleFecha && cumpleSucursal && cumpleEspecialidad;
+      });
+
+      const agrupado = {};
+      let sumAsistidas = 0;
+      let sumNoAsistio = 0;
+      let sumCanceladas = 0;
+
+      filtrados.forEach(r => {
+        const key = `${r.especialidad}|${r.medico}|${r.sucursal}`;
+        if (!agrupado[key]) {
+          agrupado[key] = {
+            especialidad: r.especialidad,
+            medico: r.medico,
+            sucursal: r.sucursal,
+            asistidas: 0,
+            noAsistio: 0,
+            canceladas: 0
+          };
+        }
+        agrupado[key].asistidas += r.asistidas;
+        agrupado[key].noAsistio += r.noAsistio;
+        agrupado[key].canceladas += r.canceladas;
+
+        sumAsistidas += r.asistidas;
+        sumNoAsistio += r.noAsistio;
+        sumCanceladas += r.canceladas;
+      });
+
+      const totalGeneral = sumAsistidas + sumNoAsistio + sumCanceladas;
+      const pctAsistencia = totalGeneral > 0 ? ((sumAsistidas / totalGeneral) * 100).toFixed(1) : "0.0";
+      const pctAusentismo = totalGeneral > 0 ? ((sumNoAsistio / totalGeneral) * 100).toFixed(1) : "0.0";
+
+      // Actualizar KPIs solo al hacer clic en "Generar Estadísticas"
+      document.getElementById("kpi-total").textContent = totalGeneral;
+      document.getElementById("kpi-periodo-label").textContent = `${formatearFecha(inicio)} al ${formatearFecha(fin)}`;
+      document.getElementById("kpi-asistidas").textContent = sumAsistidas;
+      document.getElementById("kpi-tasa-asistencia").textContent = `${pctAsistencia}% de efectividad`;
+      document.getElementById("kpi-inasistencias").textContent = sumNoAsistio;
+      document.getElementById("kpi-tasa-inasistencia").textContent = `${pctAusentismo}% de ausentismo`;
+      document.getElementById("kpi-canceladas").textContent = sumCanceladas;
+
+      const filas = Object.values(agrupado);
+      const tbodyDetalle = document.getElementById("tabla-detalle-reporte");
+
+      if (filas.length === 0) {
+        tbodyDetalle.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; color: var(--muted); padding: 1.5rem;">
+              No se encontraron atenciones registradas para el período y filtros seleccionados.
+            </td>
+          </tr>
+        `;
+      } else {
+        tbodyDetalle.innerHTML = filas.map(f => {
+          const totalFila = f.asistidas + f.noAsistio + f.canceladas;
+          const pctFila = totalFila > 0 ? Math.round((f.asistidas / totalFila) * 100) : 0;
+          return `
+            <tr>
+              <td><strong>${f.especialidad}</strong><br><small>${f.medico}</small></td>
+              <td>${f.sucursal}</td>
+              <td><span class="status status-confirmada">${f.asistidas}</span></td>
+              <td><span class="status status-cancelada">${f.noAsistio}</span></td>
+              <td>${f.canceladas}</td>
+              <td style="min-width: 110px;">
+                <span style="font-size: 0.82rem; font-weight: 600;">${pctFila}%</span>
+                <div class="barra-ocupacion">
+                  <div class="barra-ocupacion-fill" style="width: ${pctFila}%;"></div>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      historialPublicados.unshift({
+        periodo: `${formatearFecha(inicio)} - ${formatearFecha(fin)}`,
+        filtro: `${sucursal} • ${especialidad}`,
+        total: totalGeneral,
+        ausentismo: `${pctAusentismo}%`
+      });
+      renderizarHistorial();
+      mostrarToast(`Reporte generado y publicado para Dirección (${totalGeneral} citas consolidadas).`);
+    }
+
+    // Los botones de período rápido solo rellenan los inputs de fecha sin disparar el cálculo
+    document.querySelectorAll(".btn-preset").forEach(btn => {
+      btn.addEventListener("click", () => {
+        inputInicio.value = btn.getAttribute("data-inicio");
+        inputFin.value = btn.getAttribute("data-fin");
+        limpiarErrorFechas();
+      });
+    });
+
+    inputInicio.addEventListener("input", limpiarErrorFechas);
+    inputFin.addEventListener("input", limpiarErrorFechas);
+
+    // El cálculo y refresco del front ocurren únicamente al enviar el formulario
+    document.getElementById("form-reportes").addEventListener("submit", (e) => {
+      e.preventDefault();
+      generarReporte();
+    });
+
+    renderizarHistorial();
+  </script>
+</body>
+</html>
