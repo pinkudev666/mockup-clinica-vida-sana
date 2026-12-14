@@ -87,6 +87,66 @@
       background: #93c5fd;
       color: #0f172a;
     }
+
+    /* Bloque de acceso rápido de pacientes (estilo Login) */
+    .demo-ruts-panel {
+      margin-top: 0.9rem;
+      padding: 0.85rem 1rem;
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+    }
+    .demo-ruts-title {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.55rem;
+    }
+    .demo-ruts-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+    }
+    .btn-rut-card {
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 0.5rem 0.8rem;
+      font-size: 0.82rem;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    .btn-rut-card:hover {
+      background: #eff6ff;
+      border-color: #2563eb;
+      color: #1d4ed8;
+    }
+    .btn-rut-card.seleccionado {
+      background: #eff6ff;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+    .btn-rut-card strong {
+      display: block;
+      font-size: 0.84rem;
+      color: inherit;
+    }
+    .btn-rut-card span {
+      display: block;
+      font-size: 0.76rem;
+      color: #64748b;
+    }
+    .btn-rut-card small {
+      display: inline-block;
+      margin-top: 0.25rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #2563eb;
+    }
   </style>
 </head>
 <body>
@@ -102,13 +162,35 @@
   <main class="container">
     <section class="card" style="margin-bottom: 1.5rem;">
       <h2>Búsqueda de Paciente (Atención Mesón / Telefónica)</h2>
-      <div style="display: flex; gap: 1rem; align-items: flex-end;">
-        <div class="form-group" style="flex: 1; margin-bottom: 0;">
+      <div style="display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap;">
+        <div class="form-group" style="flex: 1; min-width: 220px; margin-bottom: 0;">
           <label for="rut-buscar">RUT del Paciente</label>
           <input type="text" id="rut-buscar" placeholder="Ej. 18456789-2" maxlength="10" inputmode="numeric">
         </div>
         <button type="button" id="btn-buscar-paciente" class="btn btn-primary">Buscar Paciente</button>
       </div>
+
+      <div class="demo-ruts-panel">
+        <span class="demo-ruts-title">Pacientes de prueba disponibles — Paso 1: Pincha una opción para rellenar el RUT · Paso 2: Presiona "Buscar Paciente"</span>
+        <div class="demo-ruts-grid">
+          <button type="button" class="btn-rut-card" data-rut="18456789-2">
+            <strong>18456789-2</strong>
+            <span>Juan Pablo Muñoz (1 cita)</span>
+            <small>Clic para seleccionar →</small>
+          </button>
+          <button type="button" class="btn-rut-card" data-rut="16333444-5">
+            <strong>16333444-5</strong>
+            <span>María González (2 citas)</span>
+            <small>Clic para seleccionar →</small>
+          </button>
+          <button type="button" class="btn-rut-card" data-rut="17888999-0">
+            <strong>17888999-0</strong>
+            <span>Carlos Soto (Sin citas)</span>
+            <small>Clic para seleccionar →</small>
+          </button>
+        </div>
+      </div>
+
       <p id="paciente-info" style="display: none; margin-top: 0.8rem; font-size: 0.9rem; color: var(--muted);"></p>
     </section>
 
@@ -468,6 +550,17 @@
         e.preventDefault();
         buscarPaciente();
       }
+    });
+
+    // Selección rápida estilo Login: marca la tarjeta, rellena el RUT y espera a presionar "Buscar Paciente"
+    const cardsRut = document.querySelectorAll(".btn-rut-card");
+    cardsRut.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        cardsRut.forEach(c => c.classList.remove("seleccionado"));
+        btn.classList.add("seleccionado");
+        inputRutBuscar.value = btn.getAttribute("data-rut");
+        inputRutBuscar.focus();
+      });
     });
 
     // Registrar nueva cita asociada al paciente buscado
