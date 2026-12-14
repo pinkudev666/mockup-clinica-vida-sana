@@ -61,3 +61,47 @@ th { background: #f8fafc; color: var(--muted); font-weight: 600; }
   background: #fef2f2; border-left: 4px solid var(--danger); color: var(--danger);
   padding: 0.75rem; font-size: 0.85rem; border-radius: 4px; margin-bottom: 1rem;
 }
+
+/* =========================================
+   ADAPTACIÓN RESPONSIVE (MÓVIL Y TABLET)
+   ========================================= */
+img, table, input, select, textarea, button {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  /* Apila contenedores principales o layouts con barra lateral */
+  .app-container, .dashboard-layout, .main-wrapper, .layout, .grid-2, .grid-3, .form-row, .stats-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+  }
+
+  /* Convierte el menú lateral en barra superior adaptable */
+  .sidebar, aside, nav.sidebar {
+    width: 100% !important;
+    height: auto !important;
+    position: static !important;
+  }
+
+  .sidebar ul, nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  /* Ajusta el contenido principal y tarjetas */
+  .main-content, main, .content, .card, .login-box, .login-container {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 1rem !important;
+  }
+
+  /* Evita que las tablas rompan el ancho en celular */
+  table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}
