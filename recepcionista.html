@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clínica Vida Sana - Portal Recepción</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    /* Modal personalizado (idéntico a Paciente y Médico) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 1rem;
+    }
+    .modal-backdrop.activo {
+      display: flex;
+    }
+    .modal-box {
+      background: #ffffff;
+      border-radius: 10px;
+      max-width: 420px;
+      width: 100%;
+      padding: 1.4rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+      border: 1px solid var(--border);
+    }
+    .modal-box h3 {
+      margin-top: 0;
+      margin-bottom: 0.5rem;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+    .modal-box p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 1.2rem;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.6rem;
+    }
+
+    /* Toast flotante con botón Deshacer (idéntico a Médico) */
+    .toast-flotante {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: #1e293b;
+      color: #ffffff;
+      padding: 0.75rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 1100;
+    }
+    .toast-flotante.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .btn-toast-undo {
+      background: transparent;
+      border: 1px solid #93c5fd;
+      color: #93c5fd;
+      padding: 0.25rem 0.6rem;
+      border-radius: 5px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .btn-toast-undo:hover {
+      background: #93c5fd;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">Clínica Vida Sana</div>
+    <div class="user-info">
+      <span>Camila Soto (15.678.901-3)</span>
+      <span class="badge-role">Recepcionista</span>
+      <a href="index.html" class="btn btn-outline">Cerrar Sesión</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card" style="margin-bottom: 1.5rem;">
+      <h2>Búsqueda de Paciente (Atención Mesón / Telefónica)</h2>
+      <div style="display: flex; gap: 1rem; align-items: flex-end;">
+        <div class="form-group" style="flex: 1; margin-bottom: 0;">
+          <label for="rut-buscar">RUT del Paciente</label>
+          <input type="text" id="rut-buscar" placeholder="Ej. 18456789-2" maxlength="10" inputmode="numeric">
+        </div>
+        <button type="button" id="btn-buscar-paciente" class="btn btn-primary">Buscar Paciente</button>
+      </div>
+      <p id="paciente-info" style="display: none; margin-top: 0.8rem; font-size: 0.9rem; color: var(--muted);"></p>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>Agendar Reserva en Nombre del Paciente</h2>
+        <form id="form-cita-recep">
+          <div class="form-group">
+            <label for="canal">Canal de Solicitud</label>
+            <select id="canal">
+              <option value="Presencial">Presencial (Mesón)</option>
+              <option value="Telefónica">Telefónica</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="sucursal">Sucursal</label>
+            <select id="sucursal">
+              <option value="Centro">Sucursal Centro</option>
+              <option value="Av. Alemania">Sucursal Avenida Alemania</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="especialidad">Especialidad</label>
+            <select id="especialidad"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="medico">Médico Disponible</label>
+            <select id="medico"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="fecha">Día de Atención</label>
+            <input type="date" id="fecha" value="2026-12-19">
+          </div>
+
+          <div class="form-group">
+            <label for="bloque">Bloque Horario Disponible</label>
+            <select id="bloque"></select>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">Registrar Cita</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2 id="titulo-reservas">Reservas Activas del Paciente</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha / Hora</th>
+              <th>Especialidad / Médico</th>
+              <th>Sucursal</th>
+              <th>Estado</th>
+              <th>Gestión</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-reservas-recep">
+            <tr>
+              <td colspan="5" style="text-align: center; color: var(--muted); padding: 1.5rem;">
+                Busque un paciente por su RUT para visualizar o gestionar sus reservas.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <!-- MODAL DE CONFIRMACIÓN / AVISO PERSONALIZADO -->
+  <div id="modal-confirmacion" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="modal-titulo">Confirmar acción</h3>
+      <p id="modal-mensaje"></p>
+      <div class="modal-actions">
+        <button type="button" id="modal-btn-cancelar" class="btn btn-outline">Volver</button>
+        <button type="button" id="modal-btn-aceptar" class="btn btn-danger">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFICACIÓN FLOTANTE (TOAST) -->
+  <div id="toast" class="toast-flotante">
+    <span id="toast-texto"></span>
+    <button type="button" id="toast-undo" class="btn-toast-undo" style="display: none;">Deshacer</button>
+  </div>
+
+  <script>
+    // Oferta por sucursal -> especialidad -> médicos y bloques
+    const ofertaClinica = {
+      "Centro": {
+        "Cardiología": {
+          medicos: ["Dr. Carlos Pérez", "Dr. Andrés Molina"],
+          bloques: ["09:00 hrs", "10:30 hrs", "11:30 hrs", "15:00 hrs"]
+        },
+        "Medicina General": {
+          medicos: ["Dra. Sofía Herrera"],
+          bloques: ["08:30 hrs", "09:30 hrs", "12:00 hrs"]
+        }
+      },
+      "Av. Alemania": {
+        "Pediatría": {
+          medicos: ["Dra. Elena Rojas", "Dr. Matías Vera"],
+          bloques: ["10:00 hrs", "11:00 hrs", "16:00 hrs"]
+        },
+        "Dermatología": {
+          medicos: ["Dra. Paula Fuentes"],
+          bloques: ["09:30 hrs", "11:30 hrs", "14:30 hrs"]
+        }
+      }
+    };
+
+    const selSucursal = document.getElementById("sucursal");
+    const selEspecialidad = document.getElementById("especialidad");
+    const selMedico = document.getElementById("medico");
+    const inputFecha = document.getElementById("fecha");
+    const selBloque = document.getElementById("bloque");
+
+    function cargarEspecialidades() {
+      const sucursal = selSucursal.value;
+      const especialidades = Object.keys(ofertaClinica[sucursal]);
+      selEspecialidad.innerHTML = especialidades
+        .map(esp => `<option value="${esp}">${esp}</option>`)
+        .join("");
+      cargarMedicosYBloques();
+    }
+
+    function cargarMedicosYBloques() {
+      const sucursal = selSucursal.value;
+      const especialidad = selEspecialidad.value;
+      const data = ofertaClinica[sucursal][especialidad];
+
+      selMedico.innerHTML = data.medicos
+        .map(med => `<option value="${med}">${med}</option>`)
+        .join("");
+
+      cargarBloques();
+    }
+
+    function cargarBloques() {
+      const sucursal = selSucursal.value;
+      const especialidad = selEspecialidad.value;
+      const bloques = ofertaClinica[sucursal][especialidad].bloques;
+
+      selBloque.innerHTML = bloques
+        .map(b => `<option value="${b}">${b} (Disponible)</option>`)
+        .join("");
+    }
+
+    selSucursal.addEventListener("change", cargarEspecialidades);
+    selEspecialidad.addEventListener("change", cargarMedicosYBloques);
+    selMedico.addEventListener("change", cargarBloques);
+    inputFecha.addEventListener("change", cargarBloques);
+
+    cargarEspecialidades();
+
+    // Control de Modal y Toast con soporte para "Deshacer"
+    const modal = document.getElementById("modal-confirmacion");
+    const modalTitulo = document.getElementById("modal-titulo");
+    const modalMensaje = document.getElementById("modal-mensaje");
+    const modalBtnAceptar = document.getElementById("modal-btn-aceptar");
+    const modalBtnCancelar = document.getElementById("modal-btn-cancelar");
+    const toastEl = document.getElementById("toast");
+    const toastTexto = document.getElementById("toast-texto");
+    const toastUndoBtn = document.getElementById("toast-undo");
+
+    let accionPendiente = null;
+    let accionDeshacer = null;
+    let toastTimer = null;
+
+    function mostrarToast(texto, onDeshacer = null) {
+      toastTexto.textContent = texto;
+      accionDeshacer = onDeshacer;
+      toastUndoBtn.style.display = typeof onDeshacer === "function" ? "inline-block" : "none";
+
+      toastEl.classList.add("visible");
+      clearTimeout(toastTimer);
+      const duracion = typeof onDeshacer === "function" ? 6000 : 3200;
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove("visible");
+        accionDeshacer = null;
+      }, duracion);
+    }
+
+    toastUndoBtn.addEventListener("click", () => {
+      if (accionDeshacer) {
+        accionDeshacer();
+        accionDeshacer = null;
+      }
+      clearTimeout(toastTimer);
+      toastEl.classList.remove("visible");
+    });
+
+    function abrirModal({
+      titulo,
+      mensaje,
+      textoAceptar = "Confirmar",
+      claseAceptar = "btn-danger",
+      mostrarCancelar = true,
+      onAceptar
+    }) {
+      modalTitulo.textContent = titulo;
+      modalMensaje.textContent = mensaje;
+      modalBtnAceptar.textContent = textoAceptar;
+      modalBtnAceptar.className = `btn ${claseAceptar}`;
+      modalBtnCancelar.style.display = mostrarCancelar ? "inline-block" : "none";
+      accionPendiente = onAceptar;
+      modal.classList.add("activo");
+    }
+
+    function cerrarModal() {
+      modal.classList.remove("activo");
+      accionPendiente = null;
+    }
+
+    modalBtnCancelar.addEventListener("click", cerrarModal);
+    modalBtnAceptar.addEventListener("click", () => {
+      if (accionPendiente) accionPendiente();
+      cerrarModal();
+    });
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) cerrarModal();
+    });
+
+    // Base simulada de pacientes con estado inicial "Por confirmar"
+    const pacientesDemo = {
+      "18456789-2": {
+        nombre: "Juan Pablo Muñoz",
+        correo: "j.munoz@correo.cl",
+        reservas: [
+          { fecha: "19/12/2026", hora: "11:00 hrs", especialidad: "Cardiología", medico: "Dr. Carlos Pérez", sucursal: "Centro", estado: "Por confirmar" }
+        ]
+      },
+      "16333444-5": {
+        nombre: "María González",
+        correo: "m.gonzalez@correo.cl",
+        reservas: [
+          { fecha: "20/12/2026", hora: "11:30 hrs", especialidad: "Dermatología", medico: "Dra. Paula Fuentes", sucursal: "Av. Alemania", estado: "Confirmada" },
+          { fecha: "23/12/2026", hora: "09:30 hrs", especialidad: "Medicina General", medico: "Dra. Sofía Herrera", sucursal: "Centro", estado: "Por confirmar" }
+        ]
+      },
+      "17888999-0": {
+        nombre: "Carlos Soto",
+        correo: "c.soto@correo.cl",
+        reservas: []
+      }
+    };
+
+    let rutSeleccionado = null;
+    const tablaReservas = document.getElementById("tabla-reservas-recep");
+    const tituloReservas = document.getElementById("titulo-reservas");
+
+    function renderizarReservasPaciente() {
+      if (!rutSeleccionado || !pacientesDemo[rutSeleccionado]) {
+        tituloReservas.textContent = "Reservas Activas del Paciente";
+        tablaReservas.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align: center; color: var(--muted); padding: 1.5rem;">
+              Busque un paciente por su RUT para visualizar o gestionar sus reservas.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      const paciente = pacientesDemo[rutSeleccionado];
+      tituloReservas.textContent = `Reservas Activas — ${paciente.nombre}`;
+
+      if (paciente.reservas.length === 0) {
+        tablaReservas.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align: center; color: var(--muted); padding: 1.5rem;">
+              Este paciente no posee reservas activas registradas.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tablaReservas.innerHTML = paciente.reservas.map((res, idx) => {
+        let claseEstado = "status-agendada";
+        if (res.estado === "Confirmada") claseEstado = "status-confirmada";
+        if (res.estado === "Cancelada") claseEstado = "status-cancelada";
+
+        let botones = "";
+        if (res.estado === "Por confirmar") {
+          botones = `
+            <button type="button" class="btn btn-success btn-confirmar-recep" data-idx="${idx}" style="padding: 0.3rem 0.6rem;">Confirmar</button>
+            <button type="button" class="btn btn-danger btn-cancelar-recep" data-idx="${idx}" style="padding: 0.3rem 0.6rem;">Cancelar</button>
+          `;
+        } else if (res.estado === "Confirmada") {
+          botones = `
+            <button type="button" class="btn btn-danger btn-cancelar-recep" data-idx="${idx}" style="padding: 0.3rem 0.6rem;">Cancelar</button>
+          `;
+        } else {
+          botones = `<span style="color: var(--muted); font-size: 0.8rem;">Cancelada</span>`;
+        }
+
+        return `
+          <tr>
+            <td>${res.fecha}<br><strong>${res.hora}</strong></td>
+            <td>${res.especialidad}<br><small>${res.medico}</small></td>
+            <td>${res.sucursal}</td>
+            <td><span class="status ${claseEstado}">${res.estado}</span></td>
+            <td>${botones}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // Restricción de entrada en campo RUT (formato 18456789-2)
+    const inputRutBuscar = document.getElementById("rut-buscar");
+    inputRutBuscar.addEventListener("input", () => {
+      let val = inputRutBuscar.value.toUpperCase().replace(/[^0-9K-]/g, "");
+      val = val.replace(/^-+/, "");
+      const partes = val.split("-");
+      if (partes.length > 1) {
+        const cuerpo = partes[0].replace(/K/g, "").slice(0, 8);
+        const dv = partes.slice(1).join("").slice(0, 1);
+        val = `${cuerpo}-${dv}`;
+      } else {
+        val = partes[0].replace(/K/g, "").slice(0, 8);
+      }
+      inputRutBuscar.value = val;
+    });
+
+    function buscarPaciente() {
+      const rut = inputRutBuscar.value.trim().toUpperCase();
+      const info = document.getElementById("paciente-info");
+      const formatoValido = /^[0-9]{7,8}-[0-9K]{1}$/.test(rut);
+
+      info.style.display = "block";
+
+      if (!formatoValido) {
+        rutSeleccionado = null;
+        renderizarReservasPaciente();
+        info.innerHTML = `<span style="color: var(--danger);">Ingrese un RUT válido con guion y dígito verificador (Ej. 18456789-2).</span>`;
+        return;
+      }
+
+      if (pacientesDemo[rut]) {
+        rutSeleccionado = rut;
+        info.innerHTML = `<strong>Paciente seleccionado:</strong> ${pacientesDemo[rut].nombre} | <strong>Correo:</strong> ${pacientesDemo[rut].correo}`;
+        renderizarReservasPaciente();
+      } else {
+        rutSeleccionado = null;
+        renderizarReservasPaciente();
+        info.innerHTML = `<span style="color: var(--danger);">No se encontró un paciente registrado con el RUT ingresado.</span>`;
+      }
+    }
+
+    document.getElementById("btn-buscar-paciente").addEventListener("click", buscarPaciente);
+    inputRutBuscar.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        buscarPaciente();
+      }
+    });
+
+    // Registrar nueva cita asociada al paciente buscado
+    document.getElementById("form-cita-recep").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!rutSeleccionado || !pacientesDemo[rutSeleccionado]) {
+        abrirModal({
+          titulo: "Paciente no seleccionado",
+          mensaje: "Antes de registrar una cita, debe buscar y seleccionar un paciente válido mediante su RUT.",
+          textoAceptar: "Ir al buscador",
+          claseAceptar: "btn-primary",
+          mostrarCancelar: false,
+          onAceptar: () => inputRutBuscar.focus()
+        });
+        return;
+      }
+      if (!inputFecha.value) return;
+      const [anio, mes, dia] = inputFecha.value.split("-");
+      const fechaFmt = `${dia}/${mes}/${anio}`;
+      const rutActual = rutSeleccionado;
+
+      const nuevaReserva = {
+        fecha: fechaFmt,
+        hora: selBloque.value,
+        especialidad: selEspecialidad.value,
+        medico: selMedico.value,
+        sucursal: selSucursal.value,
+        estado: "Por confirmar"
+      };
+
+      pacientesDemo[rutActual].reservas.unshift(nuevaReserva);
+      renderizarReservasPaciente();
+
+      mostrarToast(
+        `Cita agendada (Por confirmar) para ${pacientesDemo[rutActual].nombre}.`,
+        () => {
+          const idxNueva = pacientesDemo[rutActual].reservas.indexOf(nuevaReserva);
+          if (idxNueva !== -1) pacientesDemo[rutActual].reservas.splice(idxNueva, 1);
+          if (rutSeleccionado === rutActual) renderizarReservasPaciente();
+        }
+      );
+    });
+
+    // Confirmar o cancelar citas con modal y botón Deshacer en el toast
+    tablaReservas.addEventListener("click", (e) => {
+      if (!rutSeleccionado) return;
+      const idx = e.target.getAttribute("data-idx");
+      if (idx === null) return;
+
+      const rutActual = rutSeleccionado;
+      const reserva = pacientesDemo[rutActual].reservas[idx];
+      const nombrePac = pacientesDemo[rutActual].nombre;
+
+      if (e.target.classList.contains("btn-confirmar-recep")) {
+        const estadoAnterior = reserva.estado;
+        reserva.estado = "Confirmada";
+        renderizarReservasPaciente();
+        mostrarToast(`Cita confirmada para ${nombrePac}.`, () => {
+          reserva.estado = estadoAnterior;
+          if (rutSeleccionado === rutActual) renderizarReservasPaciente();
+        });
+      }
+
+      if (e.target.classList.contains("btn-cancelar-recep")) {
+        const estadoAnterior = reserva.estado;
+        abrirModal({
+          titulo: "Cancelar reserva del paciente",
+          mensaje: `¿Confirma la cancelación de la cita de ${nombrePac} (${reserva.especialidad} con ${reserva.medico} el ${reserva.fecha} a las ${reserva.hora})?`,
+          textoAceptar: "Sí, cancelar cita",
+          claseAceptar: "btn-danger",
+          mostrarCancelar: true,
+          onAceptar: () => {
+            reserva.estado = "Cancelada";
+            renderizarReservasPaciente();
+            mostrarToast(`Reserva de ${nombrePac} cancelada.`, () => {
+              reserva.estado = estadoAnterior;
+              if (rutSeleccionado === rutActual) renderizarReservasPaciente();
+            });
+          }
+        });
+      }
+    });
+  </script>
+</body>
+</html>

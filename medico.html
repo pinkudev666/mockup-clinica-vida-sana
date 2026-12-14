@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clínica Vida Sana - Portal Médico</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .status-asistio { background: #dcfce7; color: #166534; }
+    .status-no-asistio { background: #fee2e2; color: #991b1b; }
+    .status-bloqueado { background: #fef3c7; color: #92400e; }
+    .toolbar-fecha {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      align-items: center;
+      margin-bottom: 0.9rem;
+      padding-bottom: 0.8rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .toolbar-fecha label { margin-bottom: 0; white-space: nowrap; }
+    .toolbar-fecha input[type="date"] { max-width: 175px; }
+    .turnos-banner {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      color: #0369a1;
+      padding: 0.65rem 0.9rem;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .alerta-inline {
+      padding: 0.65rem 0.85rem;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+    .alerta-inline.error {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--danger);
+    }
+    .alerta-inline.ok {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #166534;
+    }
+
+    /* Validación de campo obligatorio */
+    .input-error {
+      border-color: var(--danger) !important;
+      background-color: #fef2f2;
+    }
+    .field-error-msg {
+      color: var(--danger);
+      font-size: 0.78rem;
+      margin-top: 0.3rem;
+      display: none;
+    }
+
+    /* Modal personalizado */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 1rem;
+    }
+    .modal-backdrop.activo {
+      display: flex;
+    }
+    .modal-box {
+      background: #ffffff;
+      border-radius: 10px;
+      max-width: 440px;
+      width: 100%;
+      padding: 1.4rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+      border: 1px solid var(--border);
+    }
+    .modal-box h3 {
+      margin-top: 0;
+      margin-bottom: 0.5rem;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+    .modal-box p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 0.8rem;
+    }
+    .modal-lista {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 6px;
+      padding: 0.65rem 0.9rem;
+      margin-bottom: 1rem;
+      font-size: 0.85rem;
+      color: #92400e;
+      list-style: disc inside;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.6rem;
+    }
+
+    /* Toast flotante con botón Deshacer */
+    .toast-flotante {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: #1e293b;
+      color: #ffffff;
+      padding: 0.75rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 1100;
+    }
+    .toast-flotante.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .btn-toast-undo {
+      background: transparent;
+      border: 1px solid #93c5fd;
+      color: #93c5fd;
+      padding: 0.25rem 0.6rem;
+      border-radius: 5px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .btn-toast-undo:hover {
+      background: #93c5fd;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">Clínica Vida Sana</div>
+    <div class="user-info">
+      <span>Dr. Carlos Pérez (11.222.333-4)</span>
+      <span class="badge-role">Médico - Cardiología</span>
+      <a href="index.html" class="btn btn-outline">Cerrar Sesión</a>
+    </div>
+  </header>
+
+  <main class="container grid-2" style="grid-template-columns: 1.48fr 1fr;">
+    <!-- COLUMNA IZQUIERDA: AGENDA FILTRADA POR DÍA + ASISTENCIA -->
+    <section class="card">
+      <h2>Agenda Médica por Día</h2>
+
+      <div class="toolbar-fecha">
+        <label for="filtro-fecha">Seleccionar Día:</label>
+        <input type="date" id="filtro-fecha" value="2026-12-18">
+        <span id="resumen-dia" style="font-size: 0.85rem; color: var(--muted); margin-left: auto;"></span>
+      </div>
+
+      <div id="banner-turnos" class="turnos-banner"></div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Hora</th>
+            <th>Paciente / Detalle</th>
+            <th>RUT</th>
+            <th>Estado</th>
+            <th>Asistencia / Acción</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-agenda-medico"></tbody>
+      </table>
+    </section>
+
+    <!-- COLUMNA DERECHA: CONFIGURAR HORARIO O BLOQUEO PARA EL DÍA SELECCIONADO -->
+    <section class="card">
+      <h2>Horarios y Bloqueos del Día</h2>
+      <p style="font-size: 0.84rem; color: var(--muted); margin-bottom: 1rem;">
+        Configuración vinculada al <strong id="label-fecha-config">18/12/2026</strong>.
+      </p>
+
+      <div id="feedback-config" class="alerta-inline"></div>
+
+      <form id="form-config-medico" novalidate>
+        <div class="form-group">
+          <label for="tipo-accion">Tipo de Configuración</label>
+          <select id="tipo-accion">
+            <option value="bloqueo">Bloquear tramo horario (Procedimiento / Contingencia)</option>
+            <option value="turno">Habilitar turno de atención en sucursal</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="sucursal-medico">Sucursal</label>
+          <select id="sucursal-medico">
+            <option value="Sucursal Centro">Sucursal Centro</option>
+            <option value="Sucursal Avenida Alemania">Sucursal Avenida Alemania</option>
+          </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem;">
+          <div class="form-group">
+            <label for="hora-inicio">Hora Inicio</label>
+            <input type="time" id="hora-inicio" value="09:00" required>
+          </div>
+          <div class="form-group">
+            <label for="hora-fin">Hora Término</label>
+            <input type="time" id="hora-fin" value="11:00" required>
+          </div>
+        </div>
+
+        <div class="form-group" id="grupo-motivo">
+          <label for="motivo-bloqueo">Motivo del Bloqueo / Contingencia</label>
+          <input type="text" id="motivo-bloqueo" placeholder="Ej: Contingencia médica / Procedimiento">
+          <span id="motivo-error" class="field-error-msg">Debe completar este campo</span>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Aplicar en Agenda del Día</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- MODAL DE CONFIRMACIÓN PERSONALIZADO -->
+  <div id="modal-confirmacion" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="modal-titulo">Confirmar acción</h3>
+      <p id="modal-mensaje"></p>
+      <ul id="modal-lista" class="modal-lista" style="display: none;"></ul>
+      <div class="modal-actions">
+        <button type="button" id="modal-btn-cancelar" class="btn btn-outline">Volver</button>
+        <button type="button" id="modal-btn-aceptar" class="btn btn-danger">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFICACIÓN FLOTANTE (TOAST) -->
+  <div id="toast" class="toast-flotante">
+    <span id="toast-texto"></span>
+    <button type="button" id="toast-undo" class="btn-toast-undo" style="display: none;">Deshacer</button>
+  </div>
+
+  <script>
+    const agendaPorFecha = {
+      "2026-12-18": {
+        turnos: [{ sucursal: "Sucursal Centro", inicio: "09:00", fin: "13:00" }],
+        items: [
+          { tipo: "cita", horaInicio: "09:30", horaTexto: "09:30", paciente: "María González", rut: "16.333.444-5", estado: "Confirmada" },
+          { tipo: "cita", horaInicio: "10:00", horaTexto: "10:00", paciente: "Juan Pablo Muñoz", rut: "18.456.789-2", estado: "Por confirmar" },
+          { tipo: "cita", horaInicio: "12:00", horaTexto: "12:00", paciente: "Andrés Silva", rut: "13.444.555-8", estado: "Por confirmar" }
+        ]
+      },
+      "2026-12-19": {
+        turnos: [{ sucursal: "Sucursal Centro", inicio: "10:00", fin: "17:00" }],
+        items: [
+          { tipo: "cita", horaInicio: "11:00", horaTexto: "11:00", paciente: "Juan Pablo Muñoz", rut: "18.456.789-2", estado: "Por confirmar" },
+          { tipo: "bloqueo", horaInicio: "14:00", horaTexto: "14:00 - 16:00", paciente: "Bloqueado (Procedimiento ecocardiograma)", rut: "—", estado: "Bloqueado" }
+        ]
+      }
+    };
+
+    const filtroFecha = document.getElementById("filtro-fecha");
+    const tablaAgenda = document.getElementById("tabla-agenda-medico");
+    const resumenDia = document.getElementById("resumen-dia");
+    const bannerTurnos = document.getElementById("banner-turnos");
+    const labelFechaConfig = document.getElementById("label-fecha-config");
+    const tipoAccion = document.getElementById("tipo-accion");
+    const grupoMotivo = document.getElementById("grupo-motivo");
+    const inputMotivo = document.getElementById("motivo-bloqueo");
+    const motivoError = document.getElementById("motivo-error");
+    const feedbackConfig = document.getElementById("feedback-config");
+
+    const modal = document.getElementById("modal-confirmacion");
+    const modalTitulo = document.getElementById("modal-titulo");
+    const modalMensaje = document.getElementById("modal-mensaje");
+    const modalLista = document.getElementById("modal-lista");
+    const modalBtnAceptar = document.getElementById("modal-btn-aceptar");
+    const modalBtnCancelar = document.getElementById("modal-btn-cancelar");
+    const toastEl = document.getElementById("toast");
+    const toastTexto = document.getElementById("toast-texto");
+    const toastUndoBtn = document.getElementById("toast-undo");
+
+    let accionPendiente = null;
+    let accionDeshacer = null;
+    let toastTimer = null;
+
+    function mostrarToast(texto, onDeshacer = null) {
+      toastTexto.textContent = texto;
+      accionDeshacer = onDeshacer;
+      toastUndoBtn.style.display = typeof onDeshacer === "function" ? "inline-block" : "none";
+
+      toastEl.classList.add("visible");
+      clearTimeout(toastTimer);
+      const duracion = typeof onDeshacer === "function" ? 6000 : 3200;
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove("visible");
+        accionDeshacer = null;
+      }, duracion);
+    }
+
+    toastUndoBtn.addEventListener("click", () => {
+      if (accionDeshacer) {
+        accionDeshacer();
+        accionDeshacer = null;
+      }
+      clearTimeout(toastTimer);
+      toastEl.classList.remove("visible");
+    });
+
+    function abrirModal({
+      titulo,
+      mensaje,
+      itemsLista = [],
+      textoAceptar = "Confirmar",
+      claseAceptar = "btn-danger",
+      mostrarCancelar = true,
+      onAceptar
+    }) {
+      modalTitulo.textContent = titulo;
+      modalMensaje.textContent = mensaje;
+      modalBtnAceptar.textContent = textoAceptar;
+      modalBtnAceptar.className = `btn ${claseAceptar}`;
+      modalBtnCancelar.style.display = mostrarCancelar ? "inline-block" : "none";
+
+      if (itemsLista.length > 0) {
+        modalLista.innerHTML = itemsLista.map(txt => `<li>${txt}</li>`).join("");
+        modalLista.style.display = "block";
+      } else {
+        modalLista.style.display = "none";
+      }
+
+      accionPendiente = onAceptar;
+      modal.classList.add("activo");
+    }
+
+    function cerrarModal() {
+      modal.classList.remove("activo");
+      accionPendiente = null;
+    }
+
+    modalBtnCancelar.addEventListener("click", cerrarModal);
+    modalBtnAceptar.addEventListener("click", () => {
+      if (accionPendiente) accionPendiente();
+      cerrarModal();
+    });
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) cerrarModal();
+    });
+
+    function formatearFecha(iso) {
+      if (!iso) return "";
+      const [a, m, d] = iso.split("-");
+      return `${d}/${m}/${a}`;
+    }
+
+    function mostrarFeedback(mensaje, tipo) {
+      feedbackConfig.textContent = mensaje;
+      feedbackConfig.className = `alerta-inline ${tipo}`;
+      feedbackConfig.style.display = "block";
+    }
+
+    function limpiarErrorMotivo() {
+      inputMotivo.classList.remove("input-error");
+      motivoError.style.display = "none";
+    }
+
+    inputMotivo.addEventListener("input", limpiarErrorMotivo);
+
+    function renderizarAgenda() {
+      const fecha = filtroFecha.value || "2026-12-18";
+      labelFechaConfig.textContent = formatearFecha(fecha);
+
+      if (!agendaPorFecha[fecha]) {
+        agendaPorFecha[fecha] = { turnos: [], items: [] };
+      }
+
+      const diaData = agendaPorFecha[fecha];
+      diaData.items.sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
+
+      if (diaData.turnos.length === 0) {
+        bannerTurnos.innerHTML = `<span><strong>Sin turnos habilitados:</strong> No ha definido jornada de atención para este día.</span>`;
+      } else {
+        const listaTurnos = diaData.turnos
+          .map(t => `<strong>${t.sucursal}</strong> (${t.inicio} - ${t.fin})`)
+          .join(" • ");
+        bannerTurnos.innerHTML = `<span><strong>Jornada habilitada:</strong> ${listaTurnos}</span>`;
+      }
+
+      const totalCitas = diaData.items.filter(i => i.tipo === "cita").length;
+      const totalBloqueos = diaData.items.filter(i => i.tipo === "bloqueo").length;
+      resumenDia.textContent = `${totalCitas} cita(s) • ${totalBloqueos} bloqueo(s)`;
+
+      if (diaData.items.length === 0) {
+        tablaAgenda.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align: center; color: var(--muted); padding: 1.5rem;">
+              No hay citas ni bloqueos registrados para el ${formatearFecha(fecha)}.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tablaAgenda.innerHTML = diaData.items.map((item, idx) => {
+        if (item.tipo === "bloqueo") {
+          return `
+            <tr>
+              <td><strong>${item.horaTexto}</strong></td>
+              <td>${item.paciente}</td>
+              <td>${item.rut}</td>
+              <td><span class="status status-bloqueado">${item.estado}</span></td>
+              <td><button type="button" class="btn btn-danger btn-quitar-bloqueo" data-idx="${idx}" style="padding: 0.25rem 0.55rem;">Liberar</button></td>
+            </tr>
+          `;
+        }
+
+        let claseBadge = "status-agendada";
+        if (item.estado === "Confirmada") claseBadge = "status-confirmada";
+        if (item.estado === "Asistió") claseBadge = "status-asistio";
+        if (item.estado === "No asistió") claseBadge = "status-no-asistio";
+
+        const yaRegistrado = item.estado === "Asistió" || item.estado === "No asistió";
+
+        return `
+          <tr>
+            <td><strong>${item.horaTexto}</strong></td>
+            <td>${item.paciente}</td>
+            <td>${item.rut}</td>
+            <td><span class="status ${claseBadge}">${item.estado}</span></td>
+            <td>
+              ${yaRegistrado
+                ? '<span style="color: var(--muted); font-size: 0.8rem;">Asistencia registrada</span>'
+                : `<button type="button" class="btn btn-success btn-asistio" data-idx="${idx}" style="padding: 0.3rem 0.6rem;">Asistió</button>
+                   <button type="button" class="btn btn-danger btn-no-asistio" data-idx="${idx}" style="padding: 0.3rem 0.6rem;">No asistió</button>`
+              }
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    filtroFecha.addEventListener("change", () => {
+      feedbackConfig.style.display = "none";
+      limpiarErrorMotivo();
+      renderizarAgenda();
+    });
+
+    tipoAccion.addEventListener("change", () => {
+      grupoMotivo.style.display = tipoAccion.value === "bloqueo" ? "block" : "none";
+      feedbackConfig.style.display = "none";
+      limpiarErrorMotivo();
+    });
+
+    tablaAgenda.addEventListener("click", (e) => {
+      const fecha = filtroFecha.value;
+      const idx = e.target.getAttribute("data-idx");
+      if (idx === null) return;
+
+      if (e.target.classList.contains("btn-asistio")) {
+        const item = agendaPorFecha[fecha].items[idx];
+        const estadoAnterior = item.estado;
+        item.estado = "Asistió";
+        renderizarAgenda();
+        mostrarToast(`Asistencia confirmada para ${item.paciente}.`, () => {
+          item.estado = estadoAnterior;
+          renderizarAgenda();
+        });
+      }
+
+      if (e.target.classList.contains("btn-no-asistio")) {
+        const item = agendaPorFecha[fecha].items[idx];
+        const estadoAnterior = item.estado;
+        abrirModal({
+          titulo: "Registrar inasistencia",
+          mensaje: `¿Confirma que ${item.paciente} (${item.rut}) no asistió a su cita de las ${item.horaTexto} hrs? Esta acción quedará registrada en las estadísticas.`,
+          textoAceptar: "Sí, registrar inasistencia",
+          claseAceptar: "btn-danger",
+          onAceptar: () => {
+            item.estado = "No asistió";
+            renderizarAgenda();
+            mostrarToast(`Inasistencia registrada para ${item.paciente}.`, () => {
+              item.estado = estadoAnterior;
+              renderizarAgenda();
+            });
+          }
+        });
+      }
+
+      if (e.target.classList.contains("btn-quitar-bloqueo")) {
+        const bloqueoEliminado = agendaPorFecha[fecha].items[idx];
+        abrirModal({
+          titulo: "Liberar bloqueo horario",
+          mensaje: `¿Desea eliminar el bloqueo del tramo ${bloqueoEliminado.horaTexto} hrs y dejarlo nuevamente disponible en su agenda?`,
+          textoAceptar: "Sí, liberar horario",
+          claseAceptar: "btn-primary",
+          onAceptar: () => {
+            agendaPorFecha[fecha].items.splice(idx, 1);
+            renderizarAgenda();
+            mostrarToast(`Tramo horario (${bloqueoEliminado.horaTexto} hrs) liberado.`, () => {
+              agendaPorFecha[fecha].items.push(bloqueoEliminado);
+              renderizarAgenda();
+            });
+          }
+        });
+      }
+    });
+
+    document.getElementById("form-config-medico").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fecha = filtroFecha.value;
+      const accion = tipoAccion.value;
+      const sucursal = document.getElementById("sucursal-medico").value;
+      const inicio = document.getElementById("hora-inicio").value;
+      const fin = document.getElementById("hora-fin").value;
+      const motivo = inputMotivo.value.trim();
+
+      feedbackConfig.style.display = "none";
+      limpiarErrorMotivo();
+
+      if (!inicio || !fin || inicio >= fin) {
+        mostrarFeedback("La hora de inicio debe ser anterior a la hora de término.", "error");
+        return;
+      }
+
+      if (accion === "bloqueo") {
+        if (!motivo) {
+          inputMotivo.classList.add("input-error");
+          motivoError.style.display = "block";
+          inputMotivo.focus();
+          return;
+        }
+
+        const citasAfectadas = agendaPorFecha[fecha].items.filter(
+          item => item.tipo === "cita" && item.horaInicio >= inicio && item.horaInicio < fin
+        );
+
+        const aplicarBloqueo = () => {
+          const respaldoItems = agendaPorFecha[fecha].items.map(item => ({ ...item }));
+
+          if (citasAfectadas.length > 0) {
+            agendaPorFecha[fecha].items = agendaPorFecha[fecha].items.filter(
+              item => !(item.tipo === "cita" && item.horaInicio >= inicio && item.horaInicio < fin)
+            );
+          }
+
+          agendaPorFecha[fecha].items.push({
+            tipo: "bloqueo",
+            horaInicio: inicio,
+            horaTexto: `${inicio} - ${fin}`,
+            paciente: `Bloqueado (${motivo})`,
+            rut: "—",
+            estado: "Bloqueado"
+          });
+
+          inputMotivo.value = "";
+          renderizarAgenda();
+
+          const revertirBloqueo = () => {
+            agendaPorFecha[fecha].items = respaldoItems;
+            feedbackConfig.style.display = "none";
+            renderizarAgenda();
+          };
+
+          if (citasAfectadas.length > 0) {
+            mostrarFeedback(
+              `Bloqueo aplicado (${inicio} - ${fin}). Se anularon ${citasAfectadas.length} cita(s) para reagendamiento.`,
+              "ok"
+            );
+            mostrarToast(
+              `Bloqueo aplicado y ${citasAfectadas.length} cita(s) enviada(s) a recepción.`,
+              revertirBloqueo
+            );
+          } else {
+            mostrarFeedback(`Bloqueo registrado de ${inicio} a ${fin} hrs.`, "ok");
+            mostrarToast(`Bloqueo registrado (${inicio} - ${fin} hrs).`, revertirBloqueo);
+          }
+        };
+
+        if (citasAfectadas.length > 0) {
+          abrirModal({
+            titulo: "Citas agendadas en este tramo",
+            mensaje: `El bloqueo de ${inicio} a ${fin} hrs anulará las siguientes reservas para que recepción gestione su reagendamiento:`,
+            itemsLista: citasAfectadas.map(c => `${c.horaTexto} hrs — ${c.paciente} (${c.rut})`),
+            textoAceptar: "Bloquear y anular citas",
+            claseAceptar: "btn-danger",
+            onAceptar: aplicarBloqueo
+          });
+        } else {
+          aplicarBloqueo();
+        }
+      } else {
+        const nuevoTurno = { sucursal, inicio, fin };
+        agendaPorFecha[fecha].turnos.push(nuevoTurno);
+        renderizarAgenda();
+        mostrarFeedback(`Turno habilitado en ${sucursal} (${inicio} - ${fin} hrs).`, "ok");
+        mostrarToast(`Turno habilitado en ${sucursal} (${inicio} - ${fin} hrs).`, () => {
+          const idxTurno = agendaPorFecha[fecha].turnos.indexOf(nuevoTurno);
+          if (idxTurno !== -1) agendaPorFecha[fecha].turnos.splice(idxTurno, 1);
+          feedbackConfig.style.display = "none";
+          renderizarAgenda();
+        });
+      }
+    });
+
+    renderizarAgenda();
+  </script>
+</body>
+</html>

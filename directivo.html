@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clínica Vida Sana - Portal Directivo</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.85rem;
+      margin-bottom: 1.2rem;
+    }
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+    }
+    .kpi-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.1;
+    }
+    .kpi-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 0.3rem;
+    }
+    .filtros-directivo {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr auto;
+      gap: 0.7rem;
+      align-items: flex-end;
+      margin-bottom: 1.1rem;
+    }
+    @media (max-width: 950px) {
+      .filtros-directivo { grid-template-columns: 1fr 1fr; }
+    }
+    .filtros-directivo .form-group {
+      margin-bottom: 0;
+    }
+    .presets-fechas {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.85rem;
+      align-items: center;
+    }
+    .btn-preset {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.25rem 0.6rem;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .btn-preset:hover {
+      background: #e2e8f0;
+    }
+    .barra-ocupacion {
+      width: 100%;
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 0.3rem;
+    }
+    .barra-ocupacion-fill {
+      height: 100%;
+      background: var(--primary, #0284c7);
+      border-radius: 999px;
+    }
+    .input-error {
+      border-color: var(--danger) !important;
+      background-color: #fef2f2;
+    }
+    .field-error-msg {
+      color: var(--danger);
+      font-size: 0.78rem;
+      margin-top: 0.3rem;
+      display: none;
+    }
+    .alerta-inline {
+      padding: 0.65rem 0.85rem;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      margin-bottom: 0.9rem;
+      display: none;
+    }
+    .alerta-inline.error {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--danger);
+    }
+
+    /* Modal personalizado (idéntico al resto de los portales) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 1rem;
+    }
+    .modal-backdrop.activo {
+      display: flex;
+    }
+    .modal-box {
+      background: #ffffff;
+      border-radius: 10px;
+      max-width: 440px;
+      width: 100%;
+      padding: 1.4rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+      border: 1px solid var(--border);
+    }
+    .modal-box h3 {
+      margin-top: 0;
+      margin-bottom: 0.5rem;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+    .modal-box p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 1.2rem;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.6rem;
+    }
+
+    /* Toast flotante con botón Deshacer */
+    .toast-flotante {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: #1e293b;
+      color: #ffffff;
+      padding: 0.75rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 1100;
+    }
+    .toast-flotante.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .btn-toast-undo {
+      background: transparent;
+      border: 1px solid #93c5fd;
+      color: #93c5fd;
+      padding: 0.25rem 0.6rem;
+      border-radius: 5px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .btn-toast-undo:hover {
+      background: #93c5fd;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">Clínica Vida Sana</div>
+    <div class="user-info">
+      <span>Roberto Díaz (10.111.222-3)</span>
+      <span class="badge-role">Directivo</span>
+      <a href="index.html" class="btn btn-outline">Cerrar Sesión</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- SECCIÓN SUPERIOR: CONSULTAR ESTADÍSTICAS OPERATIVAS (RF-11) -->
+    <section class="card" style="margin-bottom: 1.5rem;">
+      <h2>Consultar Estadísticas Operativas</h2>
+      <p style="font-size: 0.84rem; color: var(--muted); margin-bottom: 0.85rem;">
+        Seleccione un rango de fechas y filtros por sucursal o especialidad, luego presione <strong>"Visualizar Reporte"</strong> para consultar los indicadores consolidados y planificar recursos.
+      </p>
+
+      <div class="presets-fechas">
+        <span style="font-size: 0.76rem; color: var(--muted);">Períodos rápidos:</span>
+        <button type="button" class="btn-preset" data-inicio="2026-11-01" data-fin="2026-11-30">Noviembre 2026</button>
+        <button type="button" class="btn-preset" data-inicio="2026-12-01" data-fin="2026-12-31">Diciembre 2026</button>
+        <button type="button" class="btn-preset" data-inicio="2026-12-14" data-fin="2026-12-20">Semana Actual (14 - 20 Dic)</button>
+      </div>
+
+      <form id="form-consulta-stats" class="filtros-directivo" novalidate>
+        <div class="form-group">
+          <label for="rep-inicio">Fecha Inicio</label>
+          <input type="date" id="rep-inicio" value="2026-11-01">
+        </div>
+        <div class="form-group">
+          <label for="rep-fin">Fecha Término</label>
+          <input type="date" id="rep-fin" value="2026-11-30">
+        </div>
+        <div class="form-group">
+          <label for="rep-sucursal">Sucursal</label>
+          <select id="rep-sucursal">
+            <option value="Todas">Todas las sucursales</option>
+            <option value="Centro">Sucursal Centro</option>
+            <option value="Av. Alemania">Sucursal Avenida Alemania</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="rep-especialidad">Especialidad</label>
+          <select id="rep-especialidad">
+            <option value="Todas">Todas las especialidades</option>
+            <option value="Cardiología">Cardiología</option>
+            <option value="Medicina General">Medicina General</option>
+            <option value="Pediatría">Pediatría</option>
+            <option value="Dermatología">Dermatología</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Visualizar Reporte</button>
+      </form>
+
+      <div id="error-rep-fechas" class="alerta-inline error"></div>
+
+      <!-- KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Citas del Período</div>
+          <div class="kpi-value" id="dir-kpi-total">—</div>
+          <div class="kpi-sub" id="dir-kpi-periodo">Presione "Visualizar Reporte"</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Atenciones Realizadas</div>
+          <div class="kpi-value" id="dir-kpi-asistidas" style="color: #166534;">—</div>
+          <div class="kpi-sub" id="dir-kpi-tasa-asist">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Inasistencias</div>
+          <div class="kpi-value" id="dir-kpi-inasistidas" style="color: var(--danger);">—</div>
+          <div class="kpi-sub" id="dir-kpi-tasa-aus">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Canceladas / Liberadas</div>
+          <div class="kpi-value" id="dir-kpi-canceladas" style="color: #92400e;">—</div>
+          <div class="kpi-sub">Bloques recuperados</div>
+        </div>
+      </div>
+
+      <!-- Tabla desglosada -->
+      <table>
+        <thead>
+          <tr>
+            <th>Especialidad / Médico</th>
+            <th>Sucursal</th>
+            <th>Asistidas</th>
+            <th>No asistió</th>
+            <th>Canceladas</th>
+            <th>Efectividad Asistencia</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-dir-reporte">
+          <tr>
+            <td colspan="6" style="text-align: center; color: var(--muted); padding: 1.3rem;">
+              Seleccione los filtros arriba y presione <strong>"Visualizar Reporte"</strong> para consultar los indicadores consolidados.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECCIÓN INFERIOR: CONTINGENCIAS GENERALES (RF-07 y RF-08) -->
+    <div class="grid-2" style="grid-template-columns: 1fr 1.35fr;">
+      <section class="card">
+        <h2>Registrar Contingencia General</h2>
+        <p style="font-size: 0.84rem; color: var(--muted); margin-bottom: 1rem;">
+          Bloquea la disponibilidad de reservas en las sedes afectadas y dispara automáticamente un correo de alerta a recepción y administración.
+        </p>
+
+        <div id="error-cont-fechas" class="alerta-inline error"></div>
+
+        <form id="form-contingencia" novalidate>
+          <div class="form-group">
+            <label for="cont-sucursal">Sucursal(es) Afectada(s)</label>
+            <select id="cont-sucursal">
+              <option value="Sucursal Centro">Sucursal Centro</option>
+              <option value="Sucursal Avenida Alemania">Sucursal Avenida Alemania</option>
+              <option value="Ambas Sucursales (Centro y Av. Alemania)">Ambas Sucursales (Centro y Av. Alemania)</option>
+            </select>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem;">
+            <div class="form-group">
+              <label for="cont-inicio">Fecha Inicio</label>
+              <input type="date" id="cont-inicio" value="2026-12-21">
+            </div>
+            <div class="form-group">
+              <label for="cont-fin">Fecha Término</label>
+              <input type="date" id="cont-fin" value="2026-12-21">
+            </div>
+          </div>
+
+          <!-- Rango horario: visible automáticamente cuando Fecha Inicio === Fecha Término -->
+          <div id="grupo-horas-contingencia" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; background: #fffbeb; border: 1px solid #fde68a; padding: 0.7rem 0.8rem; border-radius: 6px; margin-bottom: 1rem;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="cont-hora-inicio">Hora Inicio (Mismo día)</label>
+              <input type="time" id="cont-hora-inicio" value="08:30">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="cont-hora-fin">Hora Término (Mismo día)</label>
+              <input type="time" id="cont-hora-fin" value="14:00">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="cont-motivo">Descripción / Motivo de la Contingencia</label>
+            <input type="text" id="cont-motivo" placeholder="Ej: Corte programado de suministro eléctrico">
+            <span id="cont-motivo-error" class="field-error-msg">Debe completar este campo</span>
+          </div>
+
+          <button type="submit" class="btn btn-danger" style="width: 100%;">Publicar Contingencia y Notificar</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Contingencias Activas Registradas</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Período / Horario</th>
+              <th>Sucursal(es)</th>
+              <th>Motivo</th>
+              <th>Estado</th>
+              <th>Gestión</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-contingencias"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <!-- MODAL DE CONFIRMACIÓN PERSONALIZADO -->
+  <div id="modal-confirmacion" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="modal-titulo">Confirmar acción</h3>
+      <p id="modal-mensaje"></p>
+      <div class="modal-actions">
+        <button type="button" id="modal-btn-cancelar" class="btn btn-outline">Volver</button>
+        <button type="button" id="modal-btn-aceptar" class="btn btn-danger">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFICACIÓN FLOTANTE (TOAST) CON BOTÓN DESHACER -->
+  <div id="toast" class="toast-flotante">
+    <span id="toast-texto"></span>
+    <button type="button" id="toast-undo" class="btn-toast-undo" style="display: none;">Deshacer</button>
+  </div>
+
+  <script>
+    const registrosClinicos = [
+      // Noviembre 2026
+      { fecha: "2026-11-05", sucursal: "Centro", especialidad: "Cardiología", medico: "Dr. Carlos Pérez", asistidas: 42, noAsistio: 5, canceladas: 4 },
+      { fecha: "2026-11-12", sucursal: "Centro", especialidad: "Medicina General", medico: "Dra. Sofía Herrera", asistidas: 58, noAsistio: 7, canceladas: 6 },
+      { fecha: "2026-11-18", sucursal: "Av. Alemania", especialidad: "Pediatría", medico: "Dra. Elena Rojas", asistidas: 46, noAsistio: 4, canceladas: 3 },
+      { fecha: "2026-11-25", sucursal: "Av. Alemania", especialidad: "Dermatología", medico: "Dra. Paula Fuentes", asistidas: 34, noAsistio: 3, canceladas: 5 },
+
+      // Diciembre 2026 - Semana 1 y 2
+      { fecha: "2026-12-03", sucursal: "Centro", especialidad: "Cardiología", medico: "Dr. Carlos Pérez", asistidas: 28, noAsistio: 3, canceladas: 2 },
+      { fecha: "2026-12-08", sucursal: "Centro", especialidad: "Medicina General", medico: "Dra. Sofía Herrera", asistidas: 39, noAsistio: 4, canceladas: 3 },
+      { fecha: "2026-12-10", sucursal: "Av. Alemania", especialidad: "Pediatría", medico: "Dra. Elena Rojas", asistidas: 31, noAsistio: 2, canceladas: 4 },
+      { fecha: "2026-12-11", sucursal: "Av. Alemania", especialidad: "Dermatología", medico: "Dra. Paula Fuentes", asistidas: 24, noAsistio: 2, canceladas: 1 },
+
+      // Diciembre 2026 - Semana actual (14 al 20 Dic)
+      { fecha: "2026-12-15", sucursal: "Centro", especialidad: "Cardiología", medico: "Dr. Carlos Pérez", asistidas: 18, noAsistio: 2, canceladas: 1 },
+      { fecha: "2026-12-17", sucursal: "Centro", especialidad: "Medicina General", medico: "Dra. Sofía Herrera", asistidas: 22, noAsistio: 3, canceladas: 2 },
+      { fecha: "2026-12-18", sucursal: "Av. Alemania", especialidad: "Pediatría", medico: "Dra. Elena Rojas", asistidas: 16, noAsistio: 1, canceladas: 2 },
+      { fecha: "2026-12-19", sucursal: "Av. Alemania", especialidad: "Dermatología", medico: "Dra. Paula Fuentes", asistidas: 14, noAsistio: 1, canceladas: 1 }
+    ];
+
+    const contingenciasActivas = [
+      {
+        periodo: "28/11/2026 al 29/11/2026",
+        horario: "Jornada completa",
+        sucursal: "Sucursal Avenida Alemania",
+        motivo: "Mantenimiento preventivo red eléctrica"
+      }
+    ];
+
+    const modal = document.getElementById("modal-confirmacion");
+    const modalTitulo = document.getElementById("modal-titulo");
+    const modalMensaje = document.getElementById("modal-mensaje");
+    const modalBtnAceptar = document.getElementById("modal-btn-aceptar");
+    const modalBtnCancelar = document.getElementById("modal-btn-cancelar");
+    const toastEl = document.getElementById("toast");
+    const toastTexto = document.getElementById("toast-texto");
+    const toastUndoBtn = document.getElementById("toast-undo");
+
+    let accionPendiente = null;
+    let accionDeshacer = null;
+    let toastTimer = null;
+
+    function mostrarToast(texto, onDeshacer = null) {
+      toastTexto.textContent = texto;
+      accionDeshacer = onDeshacer;
+      toastUndoBtn.style.display = typeof onDeshacer === "function" ? "inline-block" : "none";
+
+      toastEl.classList.add("visible");
+      clearTimeout(toastTimer);
+      const duracion = typeof onDeshacer === "function" ? 6000 : 3200;
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove("visible");
+        accionDeshacer = null;
+      }, duracion);
+    }
+
+    toastUndoBtn.addEventListener("click", () => {
+      if (accionDeshacer) {
+        accionDeshacer();
+        accionDeshacer = null;
+      }
+      clearTimeout(toastTimer);
+      toastEl.classList.remove("visible");
+    });
+
+    function abrirModal({
+      titulo,
+      mensaje,
+      textoAceptar = "Confirmar",
+      claseAceptar = "btn-danger",
+      onAceptar
+    }) {
+      modalTitulo.textContent = titulo;
+      modalMensaje.textContent = mensaje;
+      modalBtnAceptar.textContent = textoAceptar;
+      modalBtnAceptar.className = `btn ${claseAceptar}`;
+      accionPendiente = onAceptar;
+      modal.classList.add("activo");
+    }
+
+    function cerrarModal() {
+      modal.classList.remove("activo");
+      accionPendiente = null;
+    }
+
+    modalBtnCancelar.addEventListener("click", cerrarModal);
+    modalBtnAceptar.addEventListener("click", () => {
+      if (accionPendiente) accionPendiente();
+      cerrarModal();
+    });
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) cerrarModal();
+    });
+
+    function formatearFecha(iso) {
+      if (!iso) return "";
+      const [a, m, d] = iso.split("-");
+      return `${d}/${m}/${a}`;
+    }
+
+    // 1. LÓGICA DE CONSULTA DE ESTADÍSTICAS (RF-11)
+    const repInicio = document.getElementById("rep-inicio");
+    const repFin = document.getElementById("rep-fin");
+    const repSucursal = document.getElementById("rep-sucursal");
+    const repEspecialidad = document.getElementById("rep-especialidad");
+    const errorRepFechas = document.getElementById("error-rep-fechas");
+
+    function limpiarErrorReporte() {
+      errorRepFechas.style.display = "none";
+      repInicio.classList.remove("input-error");
+      repFin.classList.remove("input-error");
+    }
+
+    document.querySelectorAll(".btn-preset").forEach(btn => {
+      btn.addEventListener("click", () => {
+        repInicio.value = btn.getAttribute("data-inicio");
+        repFin.value = btn.getAttribute("data-fin");
+        limpiarErrorReporte();
+      });
+    });
+
+    repInicio.addEventListener("input", limpiarErrorReporte);
+    repFin.addEventListener("input", limpiarErrorReporte);
+
+    document.getElementById("form-consulta-stats").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inicio = repInicio.value;
+      const fin = repFin.value;
+      const sucursal = repSucursal.value;
+      const especialidad = repEspecialidad.value;
+
+      limpiarErrorReporte();
+
+      if (!inicio || !fin || inicio > fin) {
+        repInicio.classList.add("input-error");
+        repFin.classList.add("input-error");
+        errorRepFechas.textContent = "La fecha de inicio debe ser anterior o igual a la fecha de término.";
+        errorRepFechas.style.display = "block";
+        return;
+      }
+
+      const filtrados = registrosClinicos.filter(r => {
+        const okFecha = r.fecha >= inicio && r.fecha <= fin;
+        const okSuc = sucursal === "Todas" || r.sucursal === sucursal;
+        const okEsp = especialidad === "Todas" || r.especialidad === especialidad;
+        return okFecha && okSuc && okEsp;
+      });
+
+      const agrupado = {};
+      let sumAsist = 0;
+      let sumNoAsist = 0;
+      let sumCanc = 0;
+
+      filtrados.forEach(r => {
+        const key = `${r.especialidad}|${r.medico}|${r.sucursal}`;
+        if (!agrupado[key]) {
+          agrupado[key] = {
+            especialidad: r.especialidad,
+            medico: r.medico,
+            sucursal: r.sucursal,
+            asistidas: 0,
+            noAsistio: 0,
+            canceladas: 0
+          };
+        }
+        agrupado[key].asistidas += r.asistidas;
+        agrupado[key].noAsistio += r.noAsistio;
+        agrupado[key].canceladas += r.canceladas;
+
+        sumAsist += r.asistidas;
+        sumNoAsist += r.noAsistio;
+        sumCanc += r.canceladas;
+      });
+
+      const total = sumAsist + sumNoAsist + sumCanc;
+      const pctAsist = total > 0 ? ((sumAsist / total) * 100).toFixed(1) : "0.0";
+      const pctAus = total > 0 ? ((sumNoAsist / total) * 100).toFixed(1) : "0.0";
+
+      document.getElementById("dir-kpi-total").textContent = total;
+      document.getElementById("dir-kpi-periodo").textContent = `${formatearFecha(inicio)} al ${formatearFecha(fin)}`;
+      document.getElementById("dir-kpi-asistidas").textContent = sumAsist;
+      document.getElementById("dir-kpi-tasa-asist").textContent = `${pctAsist}% efectividad`;
+      document.getElementById("dir-kpi-inasistidas").textContent = sumNoAsist;
+      document.getElementById("dir-kpi-tasa-aus").textContent = `${pctAus}% ausentismo`;
+      document.getElementById("dir-kpi-canceladas").textContent = sumCanc;
+
+      const filas = Object.values(agrupado);
+      const tbodyRep = document.getElementById("tabla-dir-reporte");
+
+      if (filas.length === 0) {
+        tbodyRep.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; color: var(--muted); padding: 1.3rem;">
+              No existen registros consolidados para el rango y filtros seleccionados.
+            </td>
+          </tr>
+        `;
+      } else {
+        tbodyRep.innerHTML = filas.map(f => {
+          const totFila = f.asistidas + f.noAsistio + f.canceladas;
+          const pctFila = totFila > 0 ? Math.round((f.asistidas / totFila) * 100) : 0;
+          return `
+            <tr>
+              <td><strong>${f.especialidad}</strong><br><small>${f.medico}</small></td>
+              <td>${f.sucursal}</td>
+              <td><span class="status status-confirmada">${f.asistidas}</span></td>
+              <td><span class="status status-cancelada">${f.noAsistio}</span></td>
+              <td>${f.canceladas}</td>
+              <td style="min-width: 110px;">
+                <span style="font-size: 0.82rem; font-weight: 600;">${pctFila}%</span>
+                <div class="barra-ocupacion">
+                  <div class="barra-ocupacion-fill" style="width: ${pctFila}%;"></div>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      mostrarToast(`Indicadores actualizados (${formatearFecha(inicio)} al ${formatearFecha(fin)}).`);
+    });
+
+    // 2. LÓGICA DE CONTINGENCIAS GENERALES (RF-07 / RF-08)
+    const contInicio = document.getElementById("cont-inicio");
+    const contFin = document.getElementById("cont-fin");
+    const grupoHorasCont = document.getElementById("grupo-horas-contingencia");
+    const contHoraInicio = document.getElementById("cont-hora-inicio");
+    const contHoraFin = document.getElementById("cont-hora-fin");
+    const contMotivo = document.getElementById("cont-motivo");
+    const contMotivoError = document.getElementById("cont-motivo-error");
+    const errorContFechas = document.getElementById("error-cont-fechas");
+    const tablaContingencias = document.getElementById("tabla-contingencias");
+
+    function actualizarVisibilidadHorasContingencia() {
+      errorContFechas.style.display = "none";
+      contInicio.classList.remove("input-error");
+      contFin.classList.remove("input-error");
+
+      if (contInicio.value && contFin.value && contInicio.value === contFin.value) {
+        grupoHorasCont.style.display = "grid";
+      } else {
+        grupoHorasCont.style.display = "none";
+      }
+    }
+
+    contInicio.addEventListener("change", actualizarVisibilidadHorasContingencia);
+    contFin.addEventListener("change", actualizarVisibilidadHorasContingencia);
+    contMotivo.addEventListener("input", () => {
+      contMotivo.classList.remove("input-error");
+      contMotivoError.style.display = "none";
+    });
+
+    function renderizarContingencias() {
+      if (contingenciasActivas.length === 0) {
+        tablaContingencias.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align: center; color: var(--muted); padding: 1.5rem;">
+              No hay contingencias generales activas registradas.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tablaContingencias.innerHTML = contingenciasActivas.map((c, idx) => `
+        <tr>
+          <td><strong>${c.periodo}</strong><br><small style="color: var(--muted);">${c.horario}</small></td>
+          <td>${c.sucursal}</td>
+          <td>${c.motivo}</td>
+          <td><span class="status status-cancelada">Activa</span></td>
+          <td><button type="button" class="btn btn-outline btn-levantar-cont" data-idx="${idx}" style="padding: 0.25rem 0.55rem;">Levantar</button></td>
+        </tr>
+      `).join("");
+    }
+
+    tablaContingencias.addEventListener("click", (e) => {
+      const idx = e.target.getAttribute("data-idx");
+      if (idx === null) return;
+
+      if (e.target.classList.contains("btn-levantar-cont")) {
+        const contEliminada = contingenciasActivas[idx];
+        abrirModal({
+          titulo: "Levantar contingencia general",
+          mensaje: `¿Confirma el cierre de la contingencia en ${contEliminada.sucursal} (${contEliminada.periodo})? Se restablecerá la disponibilidad de agendamiento.`,
+          textoAceptar: "Sí, levantar contingencia",
+          claseAceptar: "btn-primary",
+          onAceptar: () => {
+            contingenciasActivas.splice(idx, 1);
+            renderizarContingencias();
+            mostrarToast("Contingencia levantada y disponibilidad restablecida.", () => {
+              contingenciasActivas.splice(idx, 0, contEliminada);
+              renderizarContingencias();
+            });
+          }
+        });
+      }
+    });
+
+    document.getElementById("form-contingencia").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const sucursal = document.getElementById("cont-sucursal").value;
+      const inicio = contInicio.value;
+      const fin = contFin.value;
+      const motivo = contMotivo.value.trim();
+      const esMismoDia = inicio === fin;
+
+      errorContFechas.style.display = "none";
+      contInicio.classList.remove("input-error");
+      contFin.classList.remove("input-error");
+      contMotivo.classList.remove("input-error");
+      contMotivoError.style.display = "none";
+
+      if (!inicio || !fin || inicio > fin) {
+        contInicio.classList.add("input-error");
+        contFin.classList.add("input-error");
+        errorContFechas.textContent = "La fecha de inicio debe ser anterior o igual a la fecha de término.";
+        errorContFechas.style.display = "block";
+        return;
+      }
+
+      if (esMismoDia) {
+        const hIni = contHoraInicio.value;
+        const hFin = contHoraFin.value;
+        if (!hIni || !hFin || hIni >= hFin) {
+          errorContFechas.textContent = "Para contingencias de un mismo día, la hora de inicio debe ser anterior a la hora de término.";
+          errorContFechas.style.display = "block";
+          return;
+        }
+      }
+
+      if (!motivo) {
+        contMotivo.classList.add("input-error");
+        contMotivoError.style.display = "block";
+        contMotivo.focus();
+        return;
+      }
+
+      const periodoTexto = esMismoDia
+        ? formatearFecha(inicio)
+        : `${formatearFecha(inicio)} al ${formatearFecha(fin)}`;
+
+      const horarioTexto = esMismoDia
+        ? `${contHoraInicio.value} - ${contHoraFin.value} hrs`
+        : "Jornada completa";
+
+      abrirModal({
+        titulo: "Publicar contingencia general",
+        mensaje: `Se bloqueará la oferta de horas en ${sucursal} (${periodoTexto} • ${horarioTexto}) y se enviará una alerta automática por correo a recepcionistas y administrativos. ¿Desea continuar?`,
+        textoAceptar: "Publicar y notificar",
+        claseAceptar: "btn-danger",
+        onAceptar: () => {
+          const nuevaCont = {
+            periodo: periodoTexto,
+            horario: horarioTexto,
+            sucursal,
+            motivo
+          };
+          contingenciasActivas.unshift(nuevaCont);
+          contMotivo.value = "";
+          renderizarContingencias();
+
+          mostrarToast(
+            `Contingencia publicada (${sucursal}) • Correo enviado a recepción.`,
+            () => {
+              const idxC = contingenciasActivas.indexOf(nuevaCont);
+              if (idxC !== -1) contingenciasActivas.splice(idxC, 1);
+              renderizarContingencias();
+            }
+          );
+        }
+      });
+    });
+
+    actualizarVisibilidadHorasContingencia();
+    renderizarContingencias();
+  </script>
+</body>
+</html>

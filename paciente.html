@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clínica Vida Sana - Portal Paciente</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 1rem;
+    }
+    .modal-backdrop.activo {
+      display: flex;
+    }
+    .modal-box {
+      background: #ffffff;
+      border-radius: 10px;
+      max-width: 420px;
+      width: 100%;
+      padding: 1.4rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+      border: 1px solid var(--border);
+    }
+    .modal-box h3 {
+      margin-top: 0;
+      margin-bottom: 0.5rem;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+    .modal-box p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 1.2rem;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.6rem;
+    }
+    .toast-flotante {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: #1e293b;
+      color: #ffffff;
+      padding: 0.75rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 1100;
+    }
+    .toast-flotante.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">Clínica Vida Sana</div>
+    <div class="user-info">
+      <span>Juan Pablo Muñoz (18.456.789-2)</span>
+      <span class="badge-role">Paciente</span>
+      <a href="index.html" class="btn btn-outline">Cerrar Sesión</a>
+    </div>
+  </header>
+
+  <main class="container grid-2">
+    <section class="card">
+      <h2>Solicitar Nueva Hora Médica</h2>
+      <form id="form-reserva">
+        <div class="form-group">
+          <label for="sucursal">Sucursal</label>
+          <select id="sucursal">
+            <option value="Centro">Sucursal Centro</option>
+            <option value="Av. Alemania">Sucursal Avenida Alemania</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="especialidad">Especialidad</label>
+          <select id="especialidad"></select>
+        </div>
+        <div class="form-group">
+          <label for="medico">Profesional</label>
+          <select id="medico"></select>
+        </div>
+        <div class="form-group">
+          <label for="fecha">Fecha de Atención</label>
+          <input type="date" id="fecha" value="2026-12-18">
+        </div>
+        <div class="form-group">
+          <label for="bloque">Bloque Horario Disponible</label>
+          <select id="bloque"></select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Agendar Reserva</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Mis Citas Agendadas</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha y Hora</th>
+            <th>Especialidad / Médico</th>
+            <th>Sucursal</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-citas">
+          <tr>
+            <td>18/12/2026<br><strong>10:00 hrs</strong></td>
+            <td>Cardiología<br><small>Dr. Carlos Pérez</small></td>
+            <td>Centro</td>
+            <td><span class="status status-agendada">Por confirmar</span></td>
+            <td>
+              <button type="button" class="btn btn-success btn-confirmar" style="padding: 0.3rem 0.6rem;">Confirmar</button>
+              <button type="button" class="btn btn-danger btn-cancelar" style="padding: 0.3rem 0.6rem;">Cancelar</button>
+            </td>
+          </tr>
+          <tr>
+            <td>22/12/2026<br><strong>15:30 hrs</strong></td>
+            <td>Medicina General<br><small>Dra. Elena Rojas</small></td>
+            <td>Av. Alemania</td>
+            <td><span class="status status-confirmada">Confirmada</span></td>
+            <td>
+              <button type="button" class="btn btn-danger btn-cancelar" style="padding: 0.3rem 0.6rem;">Cancelar</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <div id="modal-confirmacion" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="modal-titulo">Confirmar acción</h3>
+      <p id="modal-mensaje"></p>
+      <div class="modal-actions">
+        <button type="button" id="modal-btn-cancelar" class="btn btn-outline">Volver</button>
+        <button type="button" id="modal-btn-aceptar" class="btn btn-danger">Sí, cancelar reserva</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast-flotante"></div>
+
+  <script>
+    const ofertaClinica = {
+      "Centro": {
+        "Cardiología": {
+          medicos: ["Dr. Carlos Pérez", "Dr. Andrés Molina"],
+          bloques: ["09:00 hrs", "10:30 hrs", "11:30 hrs", "15:00 hrs"]
+        },
+        "Medicina General": {
+          medicos: ["Dra. Sofía Herrera"],
+          bloques: ["08:30 hrs", "09:30 hrs", "12:00 hrs"]
+        }
+      },
+      "Av. Alemania": {
+        "Pediatría": {
+          medicos: ["Dra. Elena Rojas", "Dr. Matías Vera"],
+          bloques: ["10:00 hrs", "11:00 hrs", "16:00 hrs"]
+        },
+        "Dermatología": {
+          medicos: ["Dra. Paula Fuentes"],
+          bloques: ["09:30 hrs", "11:30 hrs", "14:30 hrs"]
+        }
+      }
+    };
+
+    const selSucursal = document.getElementById("sucursal");
+    const selEspecialidad = document.getElementById("especialidad");
+    const selMedico = document.getElementById("medico");
+    const inputFecha = document.getElementById("fecha");
+    const selBloque = document.getElementById("bloque");
+
+    function cargarEspecialidades() {
+      const sucursal = selSucursal.value;
+      const especialidades = Object.keys(ofertaClinica[sucursal]);
+      selEspecialidad.innerHTML = especialidades
+        .map(esp => `<option value="${esp}">${esp}</option>`)
+        .join("");
+      cargarMedicosYBloques();
+    }
+
+    function cargarMedicosYBloques() {
+      const sucursal = selSucursal.value;
+      const especialidad = selEspecialidad.value;
+      const data = ofertaClinica[sucursal][especialidad];
+
+      selMedico.innerHTML = data.medicos
+        .map(med => `<option value="${med}">${med}</option>`)
+        .join("");
+
+      cargarBloques();
+    }
+
+    function cargarBloques() {
+      const sucursal = selSucursal.value;
+      const especialidad = selEspecialidad.value;
+      const bloques = ofertaClinica[sucursal][especialidad].bloques;
+
+      selBloque.innerHTML = bloques
+        .map(b => `<option value="${b}">${b} (Disponible)</option>`)
+        .join("");
+    }
+
+    selSucursal.addEventListener("change", cargarEspecialidades);
+    selEspecialidad.addEventListener("change", cargarMedicosYBloques);
+    selMedico.addEventListener("change", cargarBloques);
+    inputFecha.addEventListener("change", cargarBloques);
+
+    cargarEspecialidades();
+
+    const tablaCitas = document.getElementById("tabla-citas");
+    const modal = document.getElementById("modal-confirmacion");
+    const modalTitulo = document.getElementById("modal-titulo");
+    const modalMensaje = document.getElementById("modal-mensaje");
+    const modalBtnAceptar = document.getElementById("modal-btn-aceptar");
+    const modalBtnCancelar = document.getElementById("modal-btn-cancelar");
+    const toastEl = document.getElementById("toast");
+
+    let accionPendiente = null;
+    let toastTimer = null;
+
+    function mostrarToast(texto) {
+      toastEl.textContent = texto;
+      toastEl.classList.add("visible");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("visible"), 3200);
+    }
+
+    function abrirModal({ titulo, mensaje, onAceptar }) {
+      modalTitulo.textContent = titulo;
+      modalMensaje.textContent = mensaje;
+      accionPendiente = onAceptar;
+      modal.classList.add("activo");
+    }
+
+    function cerrarModal() {
+      modal.classList.remove("activo");
+      accionPendiente = null;
+    }
+
+    modalBtnCancelar.addEventListener("click", cerrarModal);
+    modalBtnAceptar.addEventListener("click", () => {
+      if (accionPendiente) accionPendiente();
+      cerrarModal();
+    });
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) cerrarModal();
+    });
+
+    tablaCitas.addEventListener("click", function (e) {
+      const fila = e.target.closest("tr");
+      if (!fila) return;
+
+      const celdaEstado = fila.querySelector(".status");
+      const celdaAcciones = fila.lastElementChild;
+
+      if (e.target.classList.contains("btn-confirmar")) {
+        celdaEstado.textContent = "Confirmada";
+        celdaEstado.className = "status status-confirmada";
+        e.target.remove();
+        mostrarToast("Asistencia confirmada correctamente.");
+      }
+
+      if (e.target.classList.contains("btn-cancelar")) {
+        const fechaHora = fila.cells[0].innerText.replace("\n", " a las ");
+        const especialidad = fila.cells[1].querySelector("small").previousSibling.textContent.trim();
+
+        abrirModal({
+          titulo: "Cancelar reserva médica",
+          mensaje: `¿Está seguro de que desea cancelar su cita de ${especialidad} programada para el ${fechaHora}? Esta acción liberará el bloque horario.`,
+          onAceptar: () => {
+            celdaEstado.textContent = "Cancelada";
+            celdaEstado.className = "status status-cancelada";
+            celdaAcciones.innerHTML = '<span style="color: var(--muted); font-size: 0.8rem;">Sin acciones</span>';
+            mostrarToast("Reserva cancelada y bloque liberado.");
+          }
+        });
+      }
+    });
+
+    document.getElementById("form-reserva").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const sucursal = selSucursal.value;
+      const especialidad = selEspecialidad.value;
+      const medico = selMedico.value;
+      const fechaRaw = inputFecha.value;
+      const bloque = selBloque.value;
+
+      if (!fechaRaw) return;
+      const [anio, mes, dia] = fechaRaw.split("-");
+      const fechaFormateada = `${dia}/${mes}/${anio}`;
+
+      const nuevaFila = document.createElement("tr");
+      nuevaFila.innerHTML = `
+        <td>${fechaFormateada}<br><strong>${bloque}</strong></td>
+        <td>${especialidad}<br><small>${medico}</small></td>
+        <td>${sucursal}</td>
+        <td><span class="status status-agendada">Por confirmar</span></td>
+        <td>
+          <button type="button" class="btn btn-success btn-confirmar" style="padding: 0.3rem 0.6rem;">Confirmar</button>
+          <button type="button" class="btn btn-danger btn-cancelar" style="padding: 0.3rem 0.6rem;">Cancelar</button>
+        </td>
+      `;
+      tablaCitas.prepend(nuevaFila);
+      mostrarToast(`Cita agendada (Por confirmar) para el ${fechaFormateada} a las ${bloque}.`);
+    });
+  </script>
+</body>
+</html>
